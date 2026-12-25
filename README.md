@@ -13,7 +13,7 @@
 
 - **Node.js 26.13.0** (`>=26.13.0 <27`), pinned by [`.node-version`](./.node-version)
 - From the repo root, run `nvm use` or `fnm use` (or an equivalent version manager) to load the exact version from `.node-version`
-- The host Node runtime is used for tooling and tests; it is not the same ABI as Electron's native runtime, so native modules like `better-sqlite3` are ABI-locked to the runtime they are built against
+- The host Node runtime is used for tooling and tests; the app runs on the Node inside Electron. `better-sqlite3` ships one binary that works in both, so nothing is rebuilt
 
 ## Features
 
@@ -80,18 +80,17 @@ npm run build      # Full pipeline: typecheck → build → package
 | Command | Description |
 |---|---|
 | `npm run test` | Playwright E2E tests against the Vite preview server (mocked `window.api`) |
-| `npm run test:engine` | Playwright engine tests under host Node (3 `better-sqlite3` history tests skip unless the binding is Node-ABI — see note below) |
+| `npm run test:engine` | Playwright engine tests under host Node  |
 | `npm run test:electron` | Native Electron smoke tests — launches the real app via Playwright's `_electron.launch` with real IPC (run after `npm run build:renderer`) |
 | `npm run test:update` | Vitest auto-updater service suite |
-| `npm run rebuild:node` / `npm run rebuild:electron` | Flip the `better-sqlite3` native binding between host-Node and Electron ABIs (default after install: Electron ABI — app-working; run `rebuild:node` to unlock the 3 history tests, then `rebuild:electron` to restore) |
 
-> **CI gate** — on every `v*` tag push, and on a manual run of the workflow from any branch (which never publishes): `test` (Playwright E2E), `updater-unit` (typecheck + Vitest), and `engine-node-abi` (strict Node-ABI engine suite) all run, and each OS `build` job runs the native Electron smoke (`npm run test:electron`) before packaging. The `release` job is blocked if any of them fails.
+> **CI gate** — on every `v*` tag push, and on a manual run of the workflow from any branch (which never publishes): `test` (Playwright E2E), `updater-unit` (typecheck + Vitest), and `engine-node-abi` (the engine suite) all run, and each OS `build` job runs the native Electron smoke (`npm run test:electron`) before packaging. The `release` job is blocked if any of them fails.
 
 ## Tech Stack
 
 | Layer | Technology |
 |---|---|
-| Desktop runtime | Electron 39 |
+| Desktop runtime | Electron 45 |
 | UI framework | React 19 + TypeScript 5.7 |
 | State management | Zustand 5 |
 | Code editor | CodeMirror 6 |
@@ -220,7 +219,7 @@ The in-app updater is deliberately **Windows-only**. Packaged Windows NSIS build
 
 Windows installers are currently unsigned. SmartScreen may therefore show **Unknown publisher**, and a per-machine update may request Windows UAC elevation. If UAC is cancelled, the app has already exited and remains on the old version; the exited app cannot observe or report that cancellation, so relaunch it and check again. The updater's SHA-512 metadata helps detect a changed or incomplete download, but a checksum is not code-signing and does not establish publisher identity or make an unsigned installer trusted.
 
-macOS and Linux builds do not use the in-app updater. Download and install those releases manually from the latest release page.
+macOS and Linux builds do not use the in-app updater. Download and install those releases manually from the latest release page. Versions after 0.4.1 need macOS 13 or later.
 
 Maintainers can manually dispatch the [Windows updater QA workflow](https://github.com/dwyerwilliam/Restiprocity/actions/workflows/update-qa.yml) to exercise a disposable `updater-test` prerelease N-to-N+1 rollout. Those releases use test-only versions, are always prereleases with `latest=false`, and are deleted with their tags by the workflow; they are not a production update channel.
 
