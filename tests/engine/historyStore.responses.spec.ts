@@ -2,57 +2,12 @@ import { expect, test } from '@playwright/test';
 import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
+import Database from 'better-sqlite3';
 import { RESPONSE_PREVIEW_MAX_BYTES } from '../../src/shared/responseLimits';
 import type { PersistedResponseSnapshotV2 } from '../../src/shared/types';
 import { normalizeResponseSnapshotV2 } from '../../src/shared/responseContracts';
 import { liveCookieResponse } from './fixtures/liveCookieResponse';
 import { projectHistoryEntryForIpc } from '../../src/main/ipc/handlers';
-
-type BetterSqlite3 = typeof import('better-sqlite3');
-
-const NODE_MODULE_VERSION_MISMATCH_PATTERN = /(?:was compiled against NODE_MODULE_VERSION \d+\.\s*(?:This version of Node\.js )?requires NODE_MODULE_VERSION \d+|was compiled against a different Node\.js version using NODE_MODULE_VERSION \d+.*requires NODE_MODULE_VERSION \d+)/;
-
-function normalizeErrorMessage(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
-  return message.replace(/\s+/g, ' ').trim();
-}
-
-function isNodeModuleVersionMismatch(error: unknown): boolean {
-  return NODE_MODULE_VERSION_MISMATCH_PATTERN.test(normalizeErrorMessage(error));
-}
-
-// better-sqlite3 compiles to a single native binding that is ABI-locked to one
-// runtime. The desktop app needs it built for Electron's ABI, while this suite
-// runs under plain Node. When node_modules holds the other runtime's binding,
-// loading it throws — in that case this suite is skipped with an actionable
-// reason instead of failing with a raw ABI error.
-let Database: BetterSqlite3;
-let bindingAbiMismatch: string | null = null;
-try {
-  Database = require('better-sqlite3') as BetterSqlite3;
-  const probe = new Database(':memory:');
-  probe.close();
-} catch (error) {
-  if (!isNodeModuleVersionMismatch(error)) {
-    throw error;
-  }
-
-  if (process.env.RESTIPROCITY_REQUIRE_NODE_SQLITE === '1') {
-    throw error;
-  }
-
-  bindingAbiMismatch = normalizeErrorMessage(error).match(NODE_MODULE_VERSION_MISMATCH_PATTERN)?.[0] ?? 'NODE_MODULE_VERSION mismatch';
-}
-
-function skipIfBindingUnavailable(): void {
-  test.skip(
-    bindingAbiMismatch !== null,
-    bindingAbiMismatch
-      ? `better-sqlite3 native binding is built for a different Node ABI: ${bindingAbiMismatch}. `
-        + 'Rebuild for Node to run this suite (npm run rebuild:node), or for the desktop app (npm run rebuild:electron).'
-      : undefined,
-  );
-}
 
 const LEGACY_SCHEMA = `
   CREATE TABLE history (
@@ -175,7 +130,6 @@ function responseSnapshot(
 }
 
 test.describe('HistoryStore bounded response snapshots', () => {
-  test.beforeAll(skipIfBindingUnavailable);
 
   for (const writer of ['save', 'saveSnapshot'] as const) {
     test(`retains send-time metadata in real SQLite via ${writer} without changing older rows`, async () => {

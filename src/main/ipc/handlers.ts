@@ -702,7 +702,7 @@ export function setupIpcHandlers(deps: IpcDeps) {
   });
 
   handle('clipboard:import-curl', async () => {
-    const curlText = clipboard.readText().trim();
+    const curlText = (await clipboard.readText()).trim();
     if (!curlText) {
       throw new Error('Clipboard is empty.');
     }
@@ -715,7 +715,7 @@ export function setupIpcHandlers(deps: IpcDeps) {
       if (sensitive && !payload.confirmSensitive) {
         return { copied: false, requiresConfirmation: true, message: 'This command includes secret values. Copy it only if the clipboard can hold them.' };
       }
-      clipboard.writeText(command);
+      await clipboard.writeText(command);
       return { copied: true, warnings };
     } catch (error) {
       return { copied: false, message: error instanceof Error && error.message ? error.message : 'Could not build the cURL command.' };

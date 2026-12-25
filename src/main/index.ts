@@ -52,6 +52,18 @@ function confineWebContents() {
   });
 }
 
+/**
+ * Unless told otherwise, Electron answers a server that asks for a client certificate with the first matching one
+ * in the system's store, for requests the main process makes too. That would identify the user to the server
+ * without asking, so none is ever sent: the connection continues without one and the server decides.
+ */
+function refuseClientCertificates() {
+  app.on('select-client-certificate', (event, _contents, _url, _certificates, callback) => {
+    event.preventDefault();
+    callback();
+  });
+}
+
 /** The page copies text with `navigator.clipboard`. It uses no other browser permission. */
 const PAGE_PERMISSIONS: ReadonlySet<string> = new Set(['clipboard-sanitized-write']);
 
@@ -221,6 +233,7 @@ async function init() {
   });
 
   confineWebContents();
+  refuseClientCertificates();
   createWindow();
 }
 

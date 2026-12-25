@@ -186,6 +186,7 @@ test('correction plan end-to-end: imported Staging, large literal body, and unus
       dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [filePath] })) as typeof dialog.showOpenDialog;
     }, importPath);
     const page = await app.firstWindow();
+    await page.waitForFunction(() => typeof window.api?.importCollectionFile === 'function', undefined, { timeout: 60_000 });
     const imported = await page.evaluate(() => window.api.importCollectionFile());
     expect(imported).toMatchObject({ imported: true, environments: 3 });
     const environments = await page.evaluate(() => window.api.envList());

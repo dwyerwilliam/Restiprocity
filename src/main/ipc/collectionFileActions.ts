@@ -1,5 +1,6 @@
 import { BrowserWindow, dialog } from 'electron';
 import { promises as fs } from 'node:fs';
+import path from 'node:path';
 import yaml from 'js-yaml';
 import type { CollectionExportFileResult, CollectionImportFileResult, Id } from '@shared/types';
 import type { CollectionStore } from '../stores/collectionStore';
@@ -17,6 +18,12 @@ const IMPORT_FILTERS = [
 ];
 // Collections are small JSON documents; refuse anything that clearly isn't one before parsing it.
 const IMPORT_MAX_BYTES = 50 * 1024 * 1024;
+
+/**
+ * Where the last file was chosen, for this run of the app. Electron opens a dialog that names no path in Downloads
+ * every time, so the system no longer returns to the folder used last. The save dialogs name a file and are not affected.
+ */
+let lastImportFolder: string | undefined;
 
 function errorMessage(error: unknown): string {
   return error instanceof Error && error.message ? error.message : String(error);
@@ -59,6 +66,7 @@ export async function importCollectionFromFile(
     const options = {
       title: 'Import Collection',
       buttonLabel: 'Import',
+      ...(lastImportFolder ? { defaultPath: lastImportFolder } : {}),
       filters: IMPORT_FILTERS,
       properties: ['openFile' as const],
     };
@@ -66,6 +74,7 @@ export async function importCollectionFromFile(
     const result = parentWindow ? await dialog.showOpenDialog(parentWindow, options) : await dialog.showOpenDialog(options);
     const [filePath] = result.filePaths;
     if (result.canceled || !filePath) return { imported: false, reason: 'cancelled' };
+    lastImportFolder = path.dirname(filePath);
 
     const { size } = await fs.stat(filePath);
     if (size > IMPORT_MAX_BYTES) {

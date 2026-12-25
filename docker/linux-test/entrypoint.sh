@@ -68,10 +68,7 @@ run_suite() {
         xvfb-run -a npm run test:electron -- ${PW_ARGS:-}
       ' ;;
     engine)
-      npm run test:engine:node-abi; status=$?
-      # The strict suite leaves better-sqlite3 built for Node; put the Electron build back for later runs.
-      npm run rebuild:electron > /tmp/rebuild.log 2>&1 || { cat /tmp/rebuild.log; return 1; }
-      return $status ;;
+      npm run test:engine ;;
     e2e)
       npx playwright install chromium || return 1
       CI=1 npm run test -- ${PW_ARGS:-} ;;
